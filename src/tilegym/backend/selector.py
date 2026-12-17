@@ -12,6 +12,8 @@ import os
 from typing import Dict
 from typing import Set
 
+import torch
+
 from tilegym.logger import get_logger
 
 logger = get_logger(__name__)
@@ -192,7 +194,7 @@ _CURRENT_BACKENDS: str = "cutile"
 def _check_backends_availability() -> Dict[str, bool]:
     availability = {
         "cutile": is_cutile_available(),
-        "triton": True,
+        "triton": torch.backends.cuda.is_built(),
         "tilecpp": _TILECPP_MODULE_IMPORTABLE,
         "cutile-rs": is_cutile_rs_available(),
     }
