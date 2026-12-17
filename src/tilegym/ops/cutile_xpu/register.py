@@ -46,8 +46,8 @@ class _TileRopeFunction(torch.autograd.Function):
     def forward(ctx, q, k, cos, sin):
         batch, q_heads, sequence, head_dim = q.shape
         kv_heads = k.shape[1]
-        if head_dim != 128 or k.shape != (batch, kv_heads, sequence, head_dim):
-            raise ValueError("XPU RoPE requires matching (batch, heads, sequence, 128) query and key.")
+        if head_dim not in (64, 128) or k.shape != (batch, kv_heads, sequence, head_dim):
+            raise ValueError("XPU RoPE requires matching (batch, heads, sequence, 64 or 128) query and key.")
         if cos.ndim == 2:
             cos, sin = cos.unsqueeze(0), sin.unsqueeze(0)
         if cos.shape != sin.shape or cos.shape not in ((1, sequence, head_dim), (batch, sequence, head_dim)):

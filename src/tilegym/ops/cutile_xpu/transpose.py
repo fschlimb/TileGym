@@ -20,22 +20,30 @@ class _XpuTranspose(torch.autograd.Function):
 
         rows, cols = inp.shape
         block_m, block_n = 64, 16
-        if rows % block_m or cols % block_n:
-            raise ValueError("XPU transpose requires rows divisible by 64 and columns divisible by 16.")
-
         if out is None:
             out = torch.empty((cols, rows), device=inp.device, dtype=inp.dtype)
         elif out.shape != (cols, rows) or out.device != inp.device or out.dtype != inp.dtype or not out.is_contiguous():
             raise ValueError("Expected contiguous out with transposed shape and input dtype/device.")
 
         if inp.numel() != 0:
-            grid = (rows // block_m, cols // block_n, 1)
-            with ct.backend_options({"block_threads": (1, 32, 16), "assume_in_bounds": True}):
+            grid = (ct.cdiv(rows, block_m), ct.cdiv(cols, block_n), 1)
+            with ct.backend_options(
+                {"block_threads": (1, 32, 16), "assume_in_bounds": rows % block_m == 0 and cols % block_n == 0}
+            ):
                 ct.launch(
                     torch.xpu.current_stream(inp.device),
                     grid,
                     _transpose_kernel,
-                    (inp.contiguous(), out, rows, cols, block_m, block_n),
+                    (
+                        inp.clone(memory_format=torch.contiguous_format)
+                        if inp.untyped_storage().data_ptr() == out.untyped_storage().data_ptr()
+                        else inp.contiguous(),
+                        out,
+                        rows,
+                        cols,
+                        block_m,
+                        block_n,
+                    ),
                 )
         return out
 
