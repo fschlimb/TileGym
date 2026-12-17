@@ -36,8 +36,10 @@ def swiglu(gate, up):
     shape = gate.shape
     cols = shape[-1]
     tile_n = 512
-    if cols == 0 or cols % tile_n:
-        raise ValueError("XPU SwiGLU requires the intermediate size to be divisible by 512.")
+    if cols == 0:
+        raise ValueError("XPU SwiGLU requires a positive intermediate size.")
+    if cols % tile_n:
+        return torch.nn.functional.silu(gate) * up
 
     gate = gate.reshape(-1, cols).contiguous()
     up = up.reshape(-1, cols).contiguous()

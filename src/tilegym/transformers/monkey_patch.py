@@ -61,6 +61,7 @@ def apply_tilegym_kernel_to_llama(
         if cutile_backend is not None and cutile_backend.name == "xpu":
             if attn:
                 raise NotImplementedError("XPU Llama patching requires attn=False to keep Hugging Face attention.")
+            set_backend("cutile")
             from tilegym.ops.cutile_xpu import register as xpu_adapters
 
             if rope:
