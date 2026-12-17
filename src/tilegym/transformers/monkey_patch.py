@@ -33,6 +33,9 @@ def apply_tilegym_kernel_to_llama(
     """
     Apply TileGym kernels to replace original implementation in HuggingFace Llama models (2 and 3)
 
+    For XPU, select ``cuda.tile.set_backend("xpu")`` first and call this function with
+    ``use_cutile=True, attn=False`` before constructing the model.
+
     Args:
         rope (bool): Whether to apply TileGym's rotary position embedding. Default is True.
         rms_norm (bool): Whether to apply TileGym's RMSNorm. Default is True.
@@ -48,6 +51,26 @@ def apply_tilegym_kernel_to_llama(
     from transformers.models.llama import modeling_llama
 
     if use_cutile:
+        try:
+            from cuda.tile._backends import get_backend as get_cutile_backend
+        except ImportError:
+            cutile_backend = None
+        else:
+            cutile_backend = get_cutile_backend()
+
+        if cutile_backend is not None and cutile_backend.name == "xpu":
+            if attn:
+                raise NotImplementedError("XPU Llama patching requires attn=False to keep Hugging Face attention.")
+            from tilegym.ops.cutile_xpu import register as xpu_adapters
+
+            if rope:
+                modeling_llama.apply_rotary_pos_emb = xpu_adapters.apply_rope_base
+            if rms_norm:
+                modeling_llama.LlamaRMSNorm = xpu_adapters.get_rms_norm_module()
+            if swiglu:
+                modeling_llama.LlamaMLP = xpu_adapters.get_swiglu_module()
+            return
+
         set_backend("cutile")
 
     if rope:
