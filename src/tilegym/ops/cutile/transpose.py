@@ -70,4 +70,8 @@ class _Transpose(torch.autograd.Function):
 
 @register_impl("transpose", backend="cutile")
 def transpose(inp, out=None, static_persistent=None, **kwargs):
+    if inp.is_xpu:
+        from ..cutile_xpu.transpose import transpose as transpose_xpu
+
+        return transpose_xpu(inp, out)
     return _Transpose.apply(inp, out)

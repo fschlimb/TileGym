@@ -4,6 +4,7 @@
 
 """TileGym ops module - contains all operation interfaces and backend implementations"""
 
+from tilegym.backend import get_current_backend
 from tilegym.backend import is_backend_available
 
 # Backend implementations
@@ -25,13 +26,20 @@ else:
 
 from . import moe_interface
 
-# Make triton optional - only import if the library is available
-try:
-    from . import triton
-except (ImportError, RuntimeError):
-    import warnings
+if is_backend_available("triton"):
+    try:
+        from . import triton
+    except (ImportError, RuntimeError) as exc:
+        import warnings
 
-    warnings.warn("Triton backend import failed, triton operations will not be available")
+        from tilegym.backend.selector import _AVAILABLE_BACKENDS
+
+        if get_current_backend() == "triton":
+            raise RuntimeError("The selected Triton backend failed to import.") from exc
+        _AVAILABLE_BACKENDS.discard("triton")
+        warnings.warn("Triton backend import failed, triton operations will not be available")
+        triton = None  # type: ignore
+else:
     triton = None  # type: ignore
 
 # Import CUDA Tile C++ backend if available
